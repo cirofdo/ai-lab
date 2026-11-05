@@ -1,4 +1,4 @@
-# notes
+# notes-keeper
 
 Ferramenta para registrar descobertas, ideias novas e conversas paralelas, sem perder nada.
 Começa salvando em arquivos Markdown num repo git. Depois ganha integrações (Drive, Docs,
@@ -18,19 +18,24 @@ Sem agente próprio por enquanto.
 
 | Peça | Onde fica | O que é |
 |---|---|---|
-| Módulo e adaptador MCP | `ai-lab/notes/` | O código (produto) |
-| Notas | repo `notes` (privado) | Os dados |
+| Módulo e adaptador MCP | `ai-lab/notes-keeper/` | O código (produto) |
+| Notas | `ai-lab/notes-keeper-data/` | Os dados (pasta no mesmo repo) |
 | Skill e registro do MCP | `dev-setup` | A configuração do assistente |
 
 ```
 ai-lab/
-└── notes/
-    ├── README.md
-    ├── core.py
-    └── mcp_server.py
+├── notes-keeper/
+│   ├── README.md
+│   ├── core.py
+│   └── mcp_server.py
+└── notes-keeper-data/
+    ├── inbox/
+    ├── <tema>/
+    ├── INDICE.md
+    └── README.md
 ```
 
-O caminho do repo de notas vem da variável de ambiente `NOTES_DIR`.
+O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR` (padrão: `./notes-keeper-data`).
 
 ## Conteúdo de cada nota
 
@@ -69,22 +74,22 @@ O caminho do repo de notas vem da variável de ambiente `NOTES_DIR`.
 
 - [x] 1. Configurar o OpenCode com o OpenRouter.
 - [x] 2. Criar o `dev-setup` com o AGENTS.md e o `opencode.json`.
-- [ ] 3. Criar o repo `notes`, com `inbox/` e um README.
-- [ ] 4. Criar o módulo `notes` no ai-lab, começando só pela função `salvar_nota`, e testar
+- [ ] 3. Criar a pasta `notes-keeper-data/` com `inbox/` e um README.
+- [ ] 4. Criar o módulo `notes-keeper` no ai-lab, começando só pela função `salvar_nota`, e testar
        pelo MCP Inspector. Depois, uma de cada vez: `listar_temas`, o índice, o commit no git.
 - [ ] 5. Registrar o servidor no `opencode.json` global e escrever a skill no `dev-setup`.
 - [ ] 6. Usar por uma semana antes de mudar qualquer coisa.
 
-**Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e aparece uma nota no repo
-`notes`, no tema certo, no formato certo, com o índice atualizado e o commit feito depois da
+**Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e aparece uma nota no
+`notes-keeper-data`, no tema certo, no formato certo, com o índice atualizado e o commit feito depois da
 minha aprovação.
 
 ## Rodando
 
 ```bash
 # servidor MCP (a partir da raiz do ai-lab)
-uv run python -m notes.mcp_server
+uv run python -m notes_keeper.mcp_server
 
 # testar no MCP Inspector
-NOTES_DIR=~/repos/notes npx @modelcontextprotocol/inspector uv run python -m notes.mcp_server
+NOTES_KEEPER_DIR=./notes-keeper-data npx @modelcontextprotocol/inspector uv run python -m notes_keeper.mcp_server
 ```
