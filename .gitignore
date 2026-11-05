@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Notes keeper data (separate local git repo)
+notes-keeper-data/

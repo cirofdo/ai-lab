@@ -18,24 +18,25 @@ Sem agente próprio por enquanto.
 
 | Peça | Onde fica | O que é |
 |---|---|---|
-| Módulo e adaptador MCP | `ai-lab/notes-keeper/` | O código (produto) |
-| Notas | `ai-lab/notes-keeper-data/` | Os dados (pasta no mesmo repo) |
+| Módulo e adaptador MCP | `ai-lab/notes_keeper/` | O código (produto) |
+| Notas | `~/repos/notes_keeper_data/` | Os dados (repo git local separado) |
 | Skill e registro do MCP | `dev-setup` | A configuração do assistente |
 
 ```
 ai-lab/
-├── notes-keeper/
-│   ├── README.md
-│   ├── core.py
-│   └── mcp_server.py
-└── notes-keeper-data/
-    ├── inbox/
-    ├── <tema>/
-    ├── INDICE.md
-    └── README.md
+└── notes_keeper/
+    ├── README.md
+    ├── core.py
+    └── mcp_server.py
+
+~/repos/notes_keeper_data/   (repo git local)
+├── inbox/
+├── <tema>/
+├── INDICE.md
+└── README.md
 ```
 
-O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR` (padrão: `./notes-keeper-data`).
+O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR` (padrão: `./notes-keeper-data` para desenvolvimento local).
 
 ## Conteúdo de cada nota
 
@@ -90,6 +91,6 @@ minha aprovação.
 # servidor MCP (a partir da raiz do ai-lab)
 uv run python -m notes_keeper.mcp_server
 
-# testar no MCP Inspector
-NOTES_KEEPER_DIR=./notes-keeper-data npx @modelcontextprotocol/inspector uv run python -m notes_keeper.mcp_server
+# testar no MCP Inspector (usa o repo de dados separado)
+NOTES_KEEPER_DIR=~/repos/notes_keeper_data npx @modelcontextprotocol/inspector uv run python -m notes_keeper.mcp_server
 ```
