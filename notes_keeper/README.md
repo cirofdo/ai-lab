@@ -82,13 +82,24 @@ list_topics(data_dir=None) -> list[str]
 - [x] 2. Criar o `dev-setup` com o AGENTS.md e o `opencode.json`.
 - [x] 3. Criar a pasta de dados com `inbox.md` e um README.
 - [x] 4. Criar o módulo `notes_keeper` com `append_note` e `list_topics`.
-- [ ] 5. Instalar o pytest e rodar a suíte de testes.
-- [ ] 6. Criar o `mcp_server.py` e testar no MCP Inspector.
-- [ ] 7. Registrar o servidor no `opencode.json` global e escrever a skill.
-- [ ] 8. Usar por uma semana antes de mudar qualquer coisa.
+- [x] 5. Instalar o pytest e rodar a suíte de testes. (11 testes)
+- [x] 6. Criar o `mcp_server.py` e testar via stdio. (Inspector opcional)
+- [x] 7. Registrar o servidor no `opencode.json` global e escrever a skill.
+- [ ] 8. Usar por uma semana antes de mudar qualquer coisa. (em andamento desde 2026-11-06)
 
 **Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e a nota aparece
 no arquivo do tema certo, no formato certo.
+
+## Fase 2 (a decidir)
+
+Candidatos, em ordem sugerida:
+
+1. **Validar por uma semana** — usar de verdade e anotar os atritos. (em andamento)
+2. **Bot do Telegram (nível 1)** — comandos, sem LLM, rodando local.
+3. **Compartilhar** — pacote instalável e, se fizer sentido, repo próprio.
+4. **Ler e buscar notas** — `/topics`, busca por texto. Só se a validação pedir.
+
+A ordem não é obrigatória. A validação vem primeiro porque informa o resto.
 
 ## Convenções de código
 
