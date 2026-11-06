@@ -120,6 +120,20 @@ no arquivo do tema certo, no formato certo.
 
 A validação de uma semana continua em paralelo e informa a ordem.
 
+## Feature ideas
+
+Ideias soltas, sem compromisso de implementação. Adicione um bullet por ideia.
+
+- **Notas elaboradas com planejamento** — além da linha simples, permitir salvar
+  uma ideia maior (objetivo, contexto, próximos passos, dúvidas) com o LLM
+  organizando o texto antes de gravar. Seria um meio-termo entre a V1 atual e o
+  desenho inicial que simplificamos: mais estrutura que um bullet, menos
+  burocracia que tipos, tags e índice.
+  - Perguntas em aberto: o core ganha um modo `planned`, ou o agente monta o
+    Markdown e o core só anexa? Uma nota elaborada vira uma seção no arquivo do
+    tema ou um arquivo próprio?
+  - Cuidado: não reintroduzir `note_type`, tags e índice sem necessidade.
+
 ## Convenções de código
 
 - **Todo código em inglês**: nomes de variáveis, funções, classes, comentários, docstrings,
