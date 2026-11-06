@@ -5,11 +5,11 @@ sem perder nada. Salva em arquivos Markdown locais.
 
 ## Arquitetura
 
-Um módulo com a lógica. Depois ele é exposto como servidor MCP, com uma skill fina por cima.
+Um módulo com a lógica, exposto como servidor MCP, com uma skill fina por cima.
 
 - **Módulo (`core.py`)**: a lógica. Anexa a nota ao arquivo do tema, cria o arquivo se não existir.
-- **Adaptador MCP (`mcp_server.py`)**: (próximo passo) expõe as funções do core como ferramentas MCP.
-- **Skill (no `dev-setup`)**: (depois) diz ao agente quando usar a ferramenta e como preparar o conteúdo.
+- **Adaptador MCP (`mcp_server.py`)**: expõe as funções do core como ferramentas MCP.
+- **Skill (`skills/notes-keeper/`)**: diz ao agente quando usar a ferramenta e como preparar o conteúdo.
 
 Sem agente próprio por enquanto. Sem git: os dados são arquivos locais.
 
@@ -17,9 +17,9 @@ Sem agente próprio por enquanto. Sem git: os dados são arquivos locais.
 
 | Peça | Onde fica | O que é |
 |---|---|---|
-| Módulo e adaptador MCP | `ai-lab/notes_keeper/` | O código (produto) |
+| Módulo, adaptador MCP e skill | `ai-lab/notes_keeper/` | O código (produto) |
 | Notas | `~/repos/notes_keeper_data/` | Os dados (arquivos Markdown locais) |
-| Skill e registro do MCP | `dev-setup` | A configuração do assistente |
+| Registro do MCP | `~/.config/opencode/opencode.json` | A configuração da máquina |
 
 O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR`
 (padrão: `./notes-keeper-data` para desenvolvimento local).
@@ -84,7 +84,7 @@ list_topics(data_dir=None) -> list[str]
 - [x] 4. Criar o módulo `notes_keeper` com `append_note` e `list_topics`.
 - [ ] 5. Instalar o pytest e rodar a suíte de testes.
 - [ ] 6. Criar o `mcp_server.py` e testar no MCP Inspector.
-- [ ] 7. Registrar o servidor no `opencode.json` global e escrever a skill no `dev-setup`.
+- [ ] 7. Registrar o servidor no `opencode.json` global e escrever a skill.
 - [ ] 8. Usar por uma semana antes de mudar qualquer coisa.
 
 **Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e a nota aparece
