@@ -1,96 +1,107 @@
 # notes-keeper
 
-Ferramenta para registrar descobertas, ideias novas e conversas paralelas, sem perder nada.
-Começa salvando em arquivos Markdown num repo git. Depois ganha integrações (Drive, Docs,
-Slack, e-mail...).
+Ferramenta para registrar notas rápidas — descobertas, ideias, to-dos, filmes, receitas —
+sem perder nada. Salva em arquivos Markdown locais.
 
 ## Arquitetura
 
-Um módulo com a lógica, exposto como servidor MCP, mais uma skill fina por cima.
-Sem agente próprio por enquanto.
+Um módulo com a lógica. Depois ele é exposto como servidor MCP, com uma skill fina por cima.
 
-- **Módulo (`core.py`)**: a lógica. Salva a nota, normaliza o tema, atualiza o índice, faz o commit.
-- **Adaptador MCP (`mcp_server.py`)**: só expõe as funções do core como ferramentas MCP.
-- **Skill (no `dev-setup`)**: diz ao agente quando usar a ferramenta e como preparar o conteúdo.
-- **Agente próprio**: fica para depois, quando entrarem canais sem agente do outro lado.
+- **Módulo (`core.py`)**: a lógica. Anexa a nota ao arquivo do tema, cria o arquivo se não existir.
+- **Adaptador MCP (`mcp_server.py`)**: (próximo passo) expõe as funções do core como ferramentas MCP.
+- **Skill (no `dev-setup`)**: (depois) diz ao agente quando usar a ferramenta e como preparar o conteúdo.
+
+Sem agente próprio por enquanto. Sem git: os dados são arquivos locais.
 
 ### Onde fica cada peça
 
 | Peça | Onde fica | O que é |
 |---|---|---|
 | Módulo e adaptador MCP | `ai-lab/notes_keeper/` | O código (produto) |
-| Notas | `~/repos/notes_keeper_data/` | Os dados (repo git local separado) |
+| Notas | `~/repos/notes_keeper_data/` | Os dados (arquivos Markdown locais) |
 | Skill e registro do MCP | `dev-setup` | A configuração do assistente |
 
-```
-ai-lab/
-└── notes_keeper/
-    ├── README.md
-    ├── core.py
-    └── mcp_server.py
+O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR`
+(padrão: `./notes-keeper-data` para desenvolvimento local).
 
-~/repos/notes_keeper_data/   (repo git local)
-├── inbox/
-├── <tema>/
-├── INDICE.md
+## Dados
+
+```
+~/repos/notes_keeper_data/
+├── inbox.md        # notas sem tema
+├── churn.md        # criado na primeira nota do tema
+├── movies.md       # criado quando precisar
 └── README.md
 ```
 
-O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR` (padrão: `./notes-keeper-data` para desenvolvimento local).
+- **Um arquivo por tema**, criado sob demanda.
+- **Temas são dinâmicos**: não existe lista fixa. O nome vira slug
+  (`"To Dos"` → `to-dos`, `"Métricas"` → `metricas`).
+- **`inbox.md`** recebe notas sem tema definido.
 
-## Conteúdo de cada nota
+## Formato de cada nota
 
-- **Versão crua e versão trabalhada, no mesmo arquivo**: a trabalhada em cima, a crua embaixo.
-  A crua é a fonte da verdade; a trabalhada pode ser regerada depois.
-- **Um arquivo por nota**, com data no nome (ex.: `2026-11-05-ideia-bot-notas.md`).
-- **Cabeçalho**: data, tema, tipo e tags.
-- **Seções da versão trabalhada**: decisões, descobertas, perguntas em aberto e próximos passos.
-  Seções vazias são omitidas.
+Cada nota é um bullet com data, anexado ao fim do arquivo do tema:
 
-## Temas
+```markdown
+# Churn
 
-- Toda nota pertence a um tema, com uma pasta por tema.
-- Os temas são dinâmicos: a ferramenta lê os que já existem e cria novos quando necessário.
-- O código normaliza os nomes (slug), então "Churn" e "churn" viram o mesmo tema.
-- Tags cobrem o que cruza temas.
-- Se o tema não estiver claro, o agente pergunta. A pasta `inbox/` recebe o que ainda não tem tema.
+- 2026-11-05 — Churn subiu 2pp depois do release 3.4; avisar a Maria antes de sexta.
+- 2026-11-05 — Ideia: adicionar pesquisa de cancelamento.
+```
+
+- Data no formato `YYYY-MM-DD`.
+- Conteúdo em uma linha; várias linhas são indentadas sob o bullet.
+- Para to-dos, o conteúdo pode começar com `[ ]` ou `[x]`.
+- Notas mais novas ficam no fim (ordem cronológica).
 
 ## Como funciona
 
-- **Acionamento**: só por pedido explícito ("anota isso", "registra essa conversa").
-- **Processamento (caminho A)**: o agente que chama a ferramenta monta a versão trabalhada,
-  porque ele tem o contexto da conversa. A ferramenta só guarda e devolve uma confirmação
-  (ex.: o caminho do arquivo salvo).
-- **Commit** depois da aprovação do usuário. O `push` fica manual.
-- **Conversas de fora** (ex.: chats): cola na `inbox/` e pede para processar.
+- **Acionamento**: só por pedido explícito ("anota isso", "registra essa ideia").
+- **Processamento**: o agente que chama a ferramenta monta o texto da nota,
+  porque ele tem o contexto da conversa. A ferramenta só anexa e devolve o caminho.
+- **Tema**: o agente identifica o tema; se não estiver claro, pergunta. Sem tema → `inbox`.
+- **Sem commit, sem push**: os dados são arquivos locais.
 
 ## Clientes
 
-- **Agora**: OpenCode, depois Claude Code.
-- **Depois**: bot do Telegram, cujo agente chama a mesma ferramenta.
-- **Mais para frente**: Slack, e-mail e outros canais sem agente. Aí entra o caminho B:
-  a própria ferramenta processa, com uma função separada como `processar_inbox`.
+- **Agora**: OpenCode.
+- **Depois**: Claude Code.
+- **Mais para frente**: bot do Telegram, Slack, e-mail — todos chamando a mesma lógica.
+
+## API do core
+
+```python
+append_note(topic, content, date_str=None, data_dir=None) -> Path
+list_topics(data_dir=None) -> list[str]
+```
 
 ## Passos
 
 - [x] 1. Configurar o OpenCode com o OpenRouter.
 - [x] 2. Criar o `dev-setup` com o AGENTS.md e o `opencode.json`.
-- [ ] 3. Criar a pasta `notes-keeper-data/` com `inbox/` e um README.
-- [ ] 4. Criar o módulo `notes-keeper` no ai-lab, começando só pela função `salvar_nota`, e testar
-       pelo MCP Inspector. Depois, uma de cada vez: `listar_temas`, o índice, o commit no git.
-- [ ] 5. Registrar o servidor no `opencode.json` global e escrever a skill no `dev-setup`.
-- [ ] 6. Usar por uma semana antes de mudar qualquer coisa.
+- [x] 3. Criar a pasta de dados com `inbox.md` e um README.
+- [x] 4. Criar o módulo `notes_keeper` com `append_note` e `list_topics`.
+- [ ] 5. Instalar o pytest e rodar a suíte de testes.
+- [ ] 6. Criar o `mcp_server.py` e testar no MCP Inspector.
+- [ ] 7. Registrar o servidor no `opencode.json` global e escrever a skill no `dev-setup`.
+- [ ] 8. Usar por uma semana antes de mudar qualquer coisa.
 
-**Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e aparece uma nota no
-`notes-keeper-data`, no tema certo, no formato certo, com o índice atualizado e o commit feito depois da
-minha aprovação.
+**Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e a nota aparece
+no arquivo do tema certo, no formato certo.
+
+## Convenções de código
+
+- **Todo código em inglês**: nomes de variáveis, funções, classes, comentários, docstrings,
+  mensagens de erro, logs.
+- Documentação (README, docs) pode ficar em português.
 
 ## Rodando
 
 ```bash
-# servidor MCP (a partir da raiz do ai-lab)
-uv run python -m notes_keeper.mcp_server
-
-# testar no MCP Inspector (usa o repo de dados separado)
-NOTES_KEEPER_DIR=~/repos/notes_keeper_data npx @modelcontextprotocol/inspector uv run python -m notes_keeper.mcp_server
+# ainda não há servidor MCP; use o core diretamente
+NOTES_KEEPER_DIR=~/repos/notes_keeper_data uv run python -c "
+from notes_keeper.core import append_note
+print(append_note('churn', 'nota de teste'))
+"
 ```
