@@ -161,9 +161,13 @@ O `.env` define provedor, modelo, chave e pasta de notas:
 ```bash
 LLM_BASE_URL=https://openrouter.ai/api/v1
 LLM_API_KEY=sk-or-...
-LLM_MODEL=deepseek/deepseek-v4.1-flash
+LLM_MODEL=nvidia/nemotron-3.5-lightning:free
 NOTES_KEEPER_DIR=~/notes/notes-keeper
 ```
+
+Modelos grátis têm limite de uso e podem falhar. O DeepSeek
+(`deepseek/deepseek-v4.1-flash`) é a alternativa paga, com melhor qualidade e
+custo de centavos por nota.
 
 Trocar para Ollama é só mudar `LLM_BASE_URL` para
 `http://localhost:11434/v1` e o modelo.
