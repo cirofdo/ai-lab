@@ -90,16 +90,35 @@ list_topics(data_dir=None) -> list[str]
 **Pronto quando**: em qualquer pasta, digo "anota isso" no OpenCode e a nota aparece
 no arquivo do tema certo, no formato certo.
 
-## Fase 2 (a decidir)
+## Fase 2
 
-Candidatos, em ordem sugerida:
+### Caminho escolhido
 
-1. **Validar por uma semana** — usar de verdade e anotar os atritos. (em andamento)
-2. **Bot do Telegram (nível 1)** — comandos, sem LLM, rodando local.
-3. **Compartilhar** — pacote instalável e, se fizer sentido, repo próprio.
-4. **Ler e buscar notas** — `/topics`, busca por texto. Só se a validação pedir.
+1. **Bot do Telegram (2a)** — conversa livre com LLM + MCP, só escrita.
+2. **Leitura e busca (2b)** — depois do 2a funcionar.
+3. **Backup** — repo privado no GitHub.
+4. **ThinkPad** — migrar bot e notas, rodar com systemd.
 
-A ordem não é obrigatória. A validação vem primeiro porque informa o resto.
+### Decisões
+
+- O bot é um host MCP: o LLM escolhe a tool; o bot executa.
+- Contexto curto por chat: manter as últimas ~8 mensagens.
+- Rodar local primeiro; ThinkPad depois.
+- Começar com OpenRouter, mas com desenho agnóstico de provedor.
+
+### Backlog
+
+- [ ] Protótipo sem Telegram: mensagem → LLM com tools do MCP → tool call.
+- [ ] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação.
+- [ ] Contexto por chat (~8 mensagens).
+- [ ] Guardrails: allowlist, limite de tamanho, rate limit, validação de args, timeout/retry.
+- [ ] Fallback de modelos.
+- [ ] Modelo local via Ollama (mesma interface OpenAI).
+- [ ] 2b: `search_notes` / `read_topic`.
+- [ ] Backup agendado para repo privado.
+- [ ] Migrar para ThinkPad + systemd.
+
+A validação de uma semana continua em paralelo e informa a ordem.
 
 ## Convenções de código
 
