@@ -79,6 +79,8 @@ Cada nota é um bullet com data, anexado ao fim do arquivo do tema:
 ```python
 append_note(topic, content, date_str=None, data_dir=None) -> Path
 list_topics(data_dir=None) -> list[str]
+read_topic(topic, data_dir=None) -> str
+search_notes(query, data_dir=None, limit=20) -> list[dict[str, str]]
 ```
 
 ## Passos
@@ -114,12 +116,12 @@ no arquivo do tema certo, no formato certo.
 ### Backlog
 
 - [x] Protótipo sem Telegram: mensagem → LLM com tools do MCP → tool call.
-- [x] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação. (código pronto; falta criar o bot e testar com token)
+- [x] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação.
 - [x] Contexto por chat (~8 mensagens).
+- [x] 2b: `search_notes` / `read_topic`.
 - [ ] Guardrails: allowlist, limite de tamanho, rate limit, validação de args, timeout/retry.
 - [ ] Fallback de modelos.
 - [ ] Modelo local via Ollama (mesma interface OpenAI).
-- [ ] 2b: `search_notes` / `read_topic`.
 - [ ] Backup agendado para repo privado.
 - [ ] Migrar para ThinkPad + systemd.
 
