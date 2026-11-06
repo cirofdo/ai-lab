@@ -9,5 +9,8 @@ wheels/
 # Virtual environments
 .venv
 
+# Secrets and local configuration
+.env
+
 # Notes keeper data (plain local files, never tracked)
 notes-keeper-data/
