@@ -18,8 +18,9 @@ Sem agente próprio por enquanto. Sem git: os dados são arquivos locais.
 | Peça | Onde fica | O que é |
 |---|---|---|
 | Módulo, adaptador MCP e skill | `ai-lab/notes_keeper/` | O código (produto) |
-| Notas | `~/repos/notes_keeper_data/` | Os dados (arquivos Markdown locais) |
+| Notas | `~/notes/notes-keeper/` | Os dados (subpasta do vault do Obsidian) |
 | Registro do MCP | `~/.config/opencode/opencode.json` | A configuração da máquina |
+| Segredos e configuração local | `ai-lab/.env` | Fora do git |
 
 O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR`
 (padrão: `./notes-keeper-data` para desenvolvimento local).
@@ -27,12 +28,16 @@ O caminho dos dados vem da variável de ambiente `NOTES_KEEPER_DIR`
 ## Dados
 
 ```
-~/repos/notes_keeper_data/
-├── inbox.md        # notas sem tema
-├── churn.md        # criado na primeira nota do tema
-├── movies.md       # criado quando precisar
-└── README.md
+~/notes/                 # vault do Obsidian
+└── notes-keeper/        # dados do bot
+    ├── inbox.md         # notas sem tema
+    ├── churn.md         # criado na primeira nota do tema
+    ├── filmes.md        # criado quando precisar
+    └── README.md
 ```
+
+O Obsidian não tem banco próprio: ele abre `~/notes` como vault e lê os
+`.md`. O bot só precisa da pasta; o app é opcional.
 
 - **Um arquivo por tema**, criado sob demanda.
 - **Temas são dinâmicos**: não existe lista fixa. O nome vira slug
@@ -65,9 +70,9 @@ Cada nota é um bullet com data, anexado ao fim do arquivo do tema:
 
 ## Clientes
 
-- **Agora**: OpenCode.
-- **Depois**: Claude Code.
-- **Mais para frente**: bot do Telegram, Slack, e-mail — todos chamando a mesma lógica.
+- **OpenCode**: usa a skill + MCP.
+- **Bot do Telegram**: `notes_keeper/telegram_bot.py`, conversa livre com LLM + MCP.
+- **Depois**: Claude Code, Slack, e-mail — todos chamando a mesma lógica.
 
 ## API do core
 
@@ -108,9 +113,9 @@ no arquivo do tema certo, no formato certo.
 
 ### Backlog
 
-- [ ] Protótipo sem Telegram: mensagem → LLM com tools do MCP → tool call.
-- [ ] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação.
-- [ ] Contexto por chat (~8 mensagens).
+- [x] Protótipo sem Telegram: mensagem → LLM com tools do MCP → tool call.
+- [x] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação. (código pronto; falta criar o bot e testar com token)
+- [x] Contexto por chat (~8 mensagens).
 - [ ] Guardrails: allowlist, limite de tamanho, rate limit, validação de args, timeout/retry.
 - [ ] Fallback de modelos.
 - [ ] Modelo local via Ollama (mesma interface OpenAI).
@@ -140,12 +145,48 @@ Ideias soltas, sem compromisso de implementação. Adicione um bullet por ideia.
   mensagens de erro, logs.
 - Documentação (README, docs) pode ficar em português.
 
-## Rodando
+## Rodando o protótipo CLI
+
+O protótipo valida o loop sem Telegram: mensagem → LLM com as tools do MCP →
+tool call → arquivo.
 
 ```bash
-# ainda não há servidor MCP; use o core diretamente
-NOTES_KEEPER_DIR=~/repos/notes_keeper_data uv run python -c "
-from notes_keeper.core import append_note
-print(append_note('churn', 'nota de teste'))
-"
+cd ~/repos/ai-lab
+cp .env.example .env   # na primeira vez
+uv run python -m notes_keeper.cli
 ```
+
+O `.env` define provedor, modelo, chave e pasta de notas:
+
+```bash
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=sk-or-...
+LLM_MODEL=deepseek/deepseek-v4.1-flash
+NOTES_KEEPER_DIR=~/notes/notes-keeper
+```
+
+Trocar para Ollama é só mudar `LLM_BASE_URL` para
+`http://localhost:11434/v1` e o modelo.
+
+## Rodando o bot do Telegram
+
+1. No Telegram, fale com o `@BotFather`, mande `/newbot` e guarde o token.
+2. Descubra seu ID numérico com o `@userinfobot` (ou rode o bot e mande `/id`).
+3. Preencha o `.env`:
+
+```bash
+TELEGRAM_BOT_TOKEN=123456:abc...
+TELEGRAM_ALLOWED_USER_IDS=123456789
+```
+
+4. Rode:
+
+```bash
+cd ~/repos/ai-lab
+uv run python -m notes_keeper.telegram_bot
+```
+
+Comandos: `/start`, `/ajuda`, `/temas`, `/limpar`, `/id`.
+
+O bot só responde aos IDs da allowlist. Sem `TELEGRAM_ALLOWED_USER_IDS`, ele
+recusa todo mundo — use `/id` para descobrir o seu.

@@ -110,30 +110,59 @@ class NotesAgent:
         self._tools: list[dict[str, Any]] = []
 
     async def __aenter__(self) -> "NotesAgent":
-        await self._stack.__aenter__()
-
-        params = StdioServerParameters(
-            command=sys.executable,
-            args=["-m", "notes_keeper.mcp_server"],
-            env={"NOTES_KEEPER_DIR": str(self.settings.notes_dir)},
-            cwd=str(REPO_ROOT),
-        )
-        self._mcp = await self._stack.enter_async_context(Client(params))
-
-        listing = await self._mcp.list_tools()
-        self._tools = _to_openai_tools(listing.tools)
-
-        self._llm = AsyncOpenAI(
-            base_url=self.settings.base_url,
-            api_key=self.settings.api_key,
-        )
-        return self
+        return await self.start()
 
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        await self.stop(exc_type, exc, tb)
+
+    async def start(self) -> "NotesAgent":
+        """Connect to the MCP server and prepare the LLM client."""
+        await self._stack.__aenter__()
+
+        try:
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=["-m", "notes_keeper.mcp_server"],
+                env={"NOTES_KEEPER_DIR": str(self.settings.notes_dir)},
+                cwd=str(REPO_ROOT),
+            )
+            self._mcp = await self._stack.enter_async_context(Client(params))
+
+            listing = await self._mcp.list_tools()
+            self._tools = _to_openai_tools(listing.tools)
+
+            self._llm = AsyncOpenAI(
+                base_url=self.settings.base_url,
+                api_key=self.settings.api_key,
+            )
+        except BaseException:
+            await self._stack.__aexit__(*sys.exc_info())
+            raise
+
+        return self
+
+    async def stop(self, exc_type: Any = None, exc: Any = None, tb: Any = None) -> None:
+        """Close the LLM client and the MCP subprocess."""
         if self._llm is not None:
             await self._llm.close()
             self._llm = None
         await self._stack.__aexit__(exc_type, exc, tb)
+
+    async def list_topics(self) -> list[str]:
+        """Ask the MCP server for the existing topics, without the LLM."""
+        if self._mcp is None:
+            raise RuntimeError("NotesAgent must be started before listing topics")
+
+        result = await self._mcp.call_tool("list_topics", {})
+        if result.is_error:
+            raise RuntimeError(_tool_output(result))
+
+        structured = result.structured_content or {}
+        topics = structured.get("result")
+        if isinstance(topics, list):
+            return [str(topic) for topic in topics]
+
+        return [line.strip() for line in _tool_output(result).splitlines() if line.strip()]
 
     async def reply(
         self, text: str, history: list[dict[str, str]] | None = None
