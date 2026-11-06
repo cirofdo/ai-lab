@@ -9,5 +9,5 @@ wheels/
 # Virtual environments
 .venv
 
-# Notes keeper data (separate local git repo)
+# Notes keeper data (plain local files, never tracked)
 notes-keeper-data/
