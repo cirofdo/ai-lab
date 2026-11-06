@@ -1,0 +1,185 @@
+"""A small tool-calling agent that talks to the notes-keeper MCP server.
+
+The agent is provider-agnostic: any OpenAI-compatible endpoint works
+(OpenRouter, DeepSeek, Ollama, ...). The MCP server is launched as a
+subprocess, so the agent and the tools stay separate processes.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, field
+from typing import Any
+
+from mcp import Client
+from mcp.client.stdio import StdioServerParameters
+from openai import AsyncOpenAI
+
+from notes_keeper.config import REPO_ROOT, Settings
+
+SYSTEM_PROMPT = """\
+You are the notes-keeper assistant. You talk to the user over a chat and you
+can save notes to local Markdown files through the notes-keeper tools.
+
+Rules:
+- Save a note only when the user explicitly asks ("save this", "note this",
+  "anota isso", "lembra disso"). Never save on your own.
+- Pick a short topic name. If the topic is not obvious, call `list_topics`
+  first and reuse an existing name instead of creating a near-duplicate.
+- If the topic is still ambiguous, ask one short question. If the user does not
+  want to choose, pass an empty topic so the note goes to `inbox`.
+- Write the note in the user's language and keep the useful context from the
+  conversation, but stay concise. Do not invent facts, names, dates, or
+  commitments.
+- The tool adds the date. Do not put the date in the content.
+- After saving, confirm in one short sentence and mention the topic file.
+- The tool only appends. Never claim to edit or delete old notes.
+- You can also chat normally when the user is not asking for a note.
+
+Always reply in the user's language.
+"""
+
+
+@dataclass
+class Conversation:
+    """Short in-memory chat history: plain user/assistant text turns.
+
+    Tool calls are not stored. Each turn rebuilds its own tool loop, and the
+    history only needs the conversational context.
+    """
+
+    limit: int = 8
+    messages: list[dict[str, str]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.limit = max(2, self.limit - self.limit % 2)
+
+    def add_turn(self, user: str, assistant: str) -> None:
+        self.messages.extend(
+            [
+                {"role": "user", "content": user},
+                {"role": "assistant", "content": assistant},
+            ]
+        )
+        if len(self.messages) > self.limit:
+            self.messages = self.messages[-self.limit :]
+
+
+def _to_openai_tools(tools: list[Any]) -> list[dict[str, Any]]:
+    """Convert MCP tool definitions to the OpenAI tool schema."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description or "",
+                "parameters": tool.input_schema,
+            },
+        }
+        for tool in tools
+    ]
+
+
+def _tool_output(result: Any) -> str:
+    """Flatten an MCP tool result into text for the LLM."""
+    parts: list[str] = []
+    for block in result.content:
+        text = getattr(block, "text", None)
+        parts.append(text if text is not None else str(block))
+    output = "\n".join(parts).strip() or "(no output)"
+    return f"ERROR: {output}" if result.is_error else output
+
+
+class NotesAgent:
+    """An MCP host plus an LLM loop.
+
+    Use it as an async context manager:
+
+        async with NotesAgent(settings) as agent:
+            answer = await agent.reply("anota que ...")
+    """
+
+    def __init__(self, settings: Settings, verbose: bool = False) -> None:
+        self.settings = settings
+        self.verbose = verbose
+        self._stack = AsyncExitStack()
+        self._mcp: Client | None = None
+        self._llm: AsyncOpenAI | None = None
+        self._tools: list[dict[str, Any]] = []
+
+    async def __aenter__(self) -> "NotesAgent":
+        await self._stack.__aenter__()
+
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "notes_keeper.mcp_server"],
+            env={"NOTES_KEEPER_DIR": str(self.settings.notes_dir)},
+            cwd=str(REPO_ROOT),
+        )
+        self._mcp = await self._stack.enter_async_context(Client(params))
+
+        listing = await self._mcp.list_tools()
+        self._tools = _to_openai_tools(listing.tools)
+
+        self._llm = AsyncOpenAI(
+            base_url=self.settings.base_url,
+            api_key=self.settings.api_key,
+        )
+        return self
+
+    async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if self._llm is not None:
+            await self._llm.close()
+            self._llm = None
+        await self._stack.__aexit__(exc_type, exc, tb)
+
+    async def reply(
+        self, text: str, history: list[dict[str, str]] | None = None
+    ) -> str:
+        """Answer one user message, running the tool loop as needed."""
+        if self._llm is None or self._mcp is None:
+            raise RuntimeError("NotesAgent must be used as an async context manager")
+
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            *(history or []),
+            {"role": "user", "content": text},
+        ]
+
+        for _ in range(self.settings.max_rounds):
+            response = await self._llm.chat.completions.create(
+                model=self.settings.model,
+                messages=messages,
+                tools=self._tools,
+                tool_choice="auto",
+            )
+            message = response.choices[0].message
+
+            if not message.tool_calls:
+                return (message.content or "").strip()
+
+            messages.append(message.model_dump(exclude_none=True))
+
+            for call in message.tool_calls:
+                name = call.function.name
+                try:
+                    arguments = json.loads(call.function.arguments or "{}")
+                except json.JSONDecodeError:
+                    output = "ERROR: the tool arguments are not valid JSON."
+                else:
+                    if self.verbose:
+                        print(f"[tool] {name}({arguments})", file=sys.stderr)
+                    result = await self._mcp.call_tool(name, arguments)
+                    output = _tool_output(result)
+
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": output,
+                    }
+                )
+
+        return "Não consegui concluir: limite de rodadas atingido."
