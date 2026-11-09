@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from collections import deque
 from dataclasses import dataclass, field
 
 from telegram import Update
@@ -24,13 +26,14 @@ from telegram.ext import (
     filters,
 )
 
-from notes_keeper.agent import Conversation, NotesAgent
+from notes_keeper.agent import Conversation, LLMUnavailableError, NotesAgent
 from notes_keeper.config import Settings
 
 logger = logging.getLogger(__name__)
 
 MAX_INPUT_CHARS = 2000
 MAX_TELEGRAM_CHARS = 4000
+RATE_LIMIT_WINDOW_SECONDS = 60
 
 HELP_TEXT = (
     "Hi! I save notes to local Markdown files.\n\n"
@@ -45,8 +48,31 @@ HELP_TEXT = (
 
 
 @dataclass
+class RateLimiter:
+    """Sliding-window rate limiter, keyed by Telegram user ID."""
+
+    per_minute: int
+    window_seconds: float = RATE_LIMIT_WINDOW_SECONDS
+    hits: dict[int, deque[float]] = field(default_factory=dict)
+
+    def allow(self, user_id: int, now: float | None = None) -> bool:
+        now = time.monotonic() if now is None else now
+        window = self.hits.setdefault(user_id, deque())
+
+        while window and now - window[0] > self.window_seconds:
+            window.popleft()
+
+        if len(window) >= self.per_minute:
+            return False
+
+        window.append(now)
+        return True
+
+
+@dataclass
 class BotState:
     agent: NotesAgent
+    limiter: RateLimiter
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     chats: dict[int, Conversation] = field(default_factory=dict)
 
@@ -167,6 +193,14 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await _deny(message, user.id)
         return
 
+    state = _state(context)
+    if not state.limiter.allow(user.id):
+        await message.reply_text(
+            f"Too many messages. Limit is {settings.rate_limit_per_minute} "
+            "per minute. Try again shortly."
+        )
+        return
+
     text = _message_text(message)
     if not text:
         return
@@ -176,7 +210,6 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         )
         return
 
-    state = _state(context)
     conversation = state.chats.setdefault(
         message.chat_id, Conversation(limit=settings.history_limit)
     )
@@ -188,6 +221,12 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     try:
         async with state.lock:
             answer = await state.agent.reply(text, conversation.messages)
+    except LLMUnavailableError:
+        logger.exception("llm unavailable")
+        await message.reply_text(
+            "The model provider is unavailable right now. Try again in a minute."
+        )
+        return
     except Exception:
         logger.exception("failed to answer message")
         await message.reply_text("Error processing message. Try again.")
@@ -199,7 +238,10 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 async def _post_init(app: Application) -> None:
     settings: Settings = app.bot_data["settings"]
-    app.bot_data["state"] = BotState(agent=await NotesAgent(settings).start())
+    app.bot_data["state"] = BotState(
+        agent=await NotesAgent(settings).start(),
+        limiter=RateLimiter(per_minute=settings.rate_limit_per_minute),
+    )
 
     if not settings.allowed_user_ids:
         logger.warning(

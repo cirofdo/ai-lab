@@ -7,7 +7,9 @@ subprocess, so the agent and the tools stay separate processes.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
@@ -15,9 +17,26 @@ from typing import Any
 
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
-from openai import AsyncOpenAI
+from openai import (
+    APIConnectionError,
+    APITimeoutError,
+    AsyncOpenAI,
+    InternalServerError,
+    RateLimitError,
+)
 
 from notes_keeper.config import REPO_ROOT, Settings
+
+logger = logging.getLogger(__name__)
+
+
+class LLMUnavailableError(RuntimeError):
+    """Raised when the LLM stays unreachable after the retry budget."""
+
+
+async def _backoff(seconds: float) -> None:
+    """Sleep between retries. Kept separate so tests can skip the wait."""
+    await asyncio.sleep(seconds)
 
 SYSTEM_PROMPT = """\
 You are the notes-keeper assistant. You talk to the user over a chat and you
@@ -160,6 +179,8 @@ class NotesAgent:
             self._llm = AsyncOpenAI(
                 base_url=self.settings.base_url,
                 api_key=self.settings.api_key,
+                # The agent owns the retry policy; do not stack SDK retries on top.
+                max_retries=0,
             )
         except BaseException:
             await self._stack.__aexit__(*sys.exc_info())
@@ -190,6 +211,48 @@ class NotesAgent:
 
         return [line.strip() for line in _tool_output(result).splitlines() if line.strip()]
 
+    async def _chat_completion(self, messages: list[dict[str, Any]]) -> Any:
+        """Call the LLM with a timeout and a small retry budget.
+
+        Only transient failures are retried (timeouts, connection drops, rate
+        limits, provider 5xx). Authentication and bad-request errors are
+        raised immediately: retrying them just wastes time.
+        """
+        if self._llm is None:
+            raise RuntimeError("NotesAgent must be started before calling the LLM")
+
+        attempts = max(0, self.settings.llm_max_retries) + 1
+        last_error: BaseException | None = None
+
+        for attempt in range(1, attempts + 1):
+            try:
+                return await asyncio.wait_for(
+                    self._llm.chat.completions.create(
+                        model=self.settings.model,
+                        messages=messages,
+                        tools=self._tools,
+                        tool_choice="auto",
+                    ),
+                    timeout=self.settings.llm_timeout,
+                )
+            except (
+                TimeoutError,
+                APITimeoutError,
+                APIConnectionError,
+                RateLimitError,
+                InternalServerError,
+            ) as exc:
+                last_error = exc
+                logger.warning(
+                    "llm call failed (attempt %d/%d): %s", attempt, attempts, exc
+                )
+                if attempt < attempts:
+                    await _backoff(2 ** (attempt - 1))
+
+        raise LLMUnavailableError(
+            "The model provider is unavailable right now. Try again in a minute."
+        ) from last_error
+
     async def reply(
         self, text: str, history: list[dict[str, str]] | None = None
     ) -> str:
@@ -202,14 +265,10 @@ class NotesAgent:
             *(history or []),
             {"role": "user", "content": text},
         ]
+        seen_calls: set[tuple[str, str]] = set()
 
         for _ in range(self.settings.max_rounds):
-            response = await self._llm.chat.completions.create(
-                model=self.settings.model,
-                messages=messages,
-                tools=self._tools,
-                tool_choice="auto",
-            )
+            response = await self._chat_completion(messages)
             message = response.choices[0].message
 
             if not message.tool_calls:
@@ -224,10 +283,16 @@ class NotesAgent:
                 except json.JSONDecodeError:
                     output = "ERROR: the tool arguments are not valid JSON."
                 else:
-                    if self.verbose:
-                        print(f"[tool] {name}({arguments})", file=sys.stderr)
-                    result = await self._mcp.call_tool(name, arguments)
-                    output = _tool_output(result)
+                    key = (name, json.dumps(arguments, sort_keys=True, default=str))
+                    if key in seen_calls:
+                        output = "SKIPPED: duplicate tool call in the same turn."
+                    else:
+                        seen_calls.add(key)
+                        if self.verbose:
+                            print(f"[tool] {name}({arguments})", file=sys.stderr)
+                        result = await self._mcp.call_tool(name, arguments)
+                        output = _tool_output(result)
+                        logger.info("tool=%s ok=%s", name, not result.is_error)
 
                 messages.append(
                     {
