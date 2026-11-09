@@ -42,6 +42,11 @@ def _env_int(name: str, default: int) -> int:
     return int(raw) if raw else default
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = _env(name)
+    return float(raw) if raw else default
+
+
 def _parse_user_ids(raw: str) -> frozenset[int]:
     ids: set[int] = set()
     for part in raw.split(","):
@@ -59,6 +64,9 @@ class Settings:
     notes_dir: Path
     max_rounds: int
     history_limit: int
+    llm_timeout: float
+    llm_max_retries: int
+    rate_limit_per_minute: int
     telegram_token: str
     allowed_user_ids: frozenset[int]
 
@@ -82,6 +90,9 @@ class Settings:
             ).expanduser().resolve(),
             max_rounds=_env_int("LLM_MAX_ROUNDS", 4),
             history_limit=_env_int("CHAT_HISTORY_LIMIT", 8),
+            llm_timeout=_env_float("LLM_TIMEOUT_SECONDS", 30.0),
+            llm_max_retries=_env_int("LLM_MAX_RETRIES", 2),
+            rate_limit_per_minute=_env_int("RATE_LIMIT_PER_MINUTE", 20),
             telegram_token=_env("TELEGRAM_BOT_TOKEN"),
             allowed_user_ids=_parse_user_ids(_env("TELEGRAM_ALLOWED_USER_IDS")),
         )

@@ -113,13 +113,29 @@ no arquivo do tema certo, no formato certo.
 - Rodar local primeiro; ThinkPad depois.
 - Começar com OpenRouter, mas com desenho agnóstico de provedor.
 
+### Guardrails
+
+Camadas já ativas, sem mudar o caminho feliz:
+
+| Guardrail | Onde | Comportamento |
+|-----------|------|---------------|
+| Allowlist | bot | só responde aos IDs em `TELEGRAM_ALLOWED_USER_IDS` |
+| Limite de entrada | bot | 2000 caracteres por mensagem |
+| Rate limit | bot | `RATE_LIMIT_PER_MINUTE` (padrão 20) por usuário, janela de 60s |
+| Timeout | agent | `LLM_TIMEOUT_SECONDS` (padrão 30) por chamada |
+| Retry | agent | `LLM_MAX_RETRIES` (padrão 2) só para timeout, conexão, 429 e 5xx |
+| Dedupe | agent | tool call idêntica no mesmo turno roda uma vez |
+
+Falhas de rede esgotadas viram uma resposta amigável ao usuário, não um erro genérico.
+
 ### Backlog
 
 - [x] Protótipo sem Telegram: mensagem → LLM com tools do MCP → tool call.
 - [x] Bot 2a: Telegram + LLM + MCP, allowlist e confirmação.
 - [x] Contexto por chat (~8 mensagens).
 - [x] 2b: `search_notes` / `read_topic`.
-- [ ] Guardrails: allowlist, limite de tamanho, rate limit, validação de args, timeout/retry.
+- [x] Guardrails essenciais: timeout + retry no LLM, dedupe de tool call, rate limit por usuário.
+- [ ] Guardrails restantes: validação de tamanho de nota/tópico, circuit breaker, tool allowlist.
 - [ ] Fallback de modelos.
 - [ ] Modelo local via Ollama (mesma interface OpenAI).
 - [ ] Backup agendado para repo privado.
