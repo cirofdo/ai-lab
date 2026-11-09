@@ -11,8 +11,6 @@ import re
 import unicodedata
 from datetime import date
 from pathlib import Path
-from typing import Optional
-
 
 # Default data directory relative to the current working directory
 DEFAULT_DATA_DIR = Path("notes-keeper-data")
@@ -45,7 +43,7 @@ def normalize_topic(topic: str) -> str:
     return slug or INBOX_TOPIC
 
 
-def get_topic_path(topic: str, data_dir: Optional[Path] = None) -> Path:
+def get_topic_path(topic: str, data_dir: Path | None = None) -> Path:
     """Return the Markdown file path for a topic."""
     data_dir = data_dir or get_data_dir()
     return data_dir / f"{normalize_topic(topic)}.md"
@@ -74,8 +72,8 @@ def _ensure_trailing_newline(path: Path) -> None:
 def append_note(
     topic: str,
     content: str,
-    date_str: Optional[str] = None,
-    data_dir: Optional[Path] = None,
+    date_str: str | None = None,
+    data_dir: Path | None = None,
 ) -> Path:
     """Append a dated note to a topic file, creating the file if needed.
 
@@ -109,7 +107,7 @@ def append_note(
     return path
 
 
-def list_topics(data_dir: Optional[Path] = None) -> list[str]:
+def list_topics(data_dir: Path | None = None) -> list[str]:
     """Return the sorted topic slugs that have a Markdown file.
 
     README.md is ignored.
@@ -124,7 +122,7 @@ def list_topics(data_dir: Optional[Path] = None) -> list[str]:
     )
 
 
-def read_topic(topic: str, data_dir: Optional[Path] = None) -> str:
+def read_topic(topic: str, data_dir: Path | None = None) -> str:
     """Return the full Markdown content of a topic file.
 
     Args:
@@ -145,7 +143,7 @@ def read_topic(topic: str, data_dir: Optional[Path] = None) -> str:
 
 def search_notes(
     query: str,
-    data_dir: Optional[Path] = None,
+    data_dir: Path | None = None,
     limit: int = 20,
 ) -> list[dict[str, str]]:
     """Search notes across all topic files for a query string.

@@ -7,9 +7,7 @@ from notes_keeper.config import Settings
 def test_settings_load_env_file(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "LLM_API_KEY=secret\n"
-        "LLM_MODEL=test/model\n"
-        "NOTES_KEEPER_DIR=~/somewhere\n",
+        "LLM_API_KEY=secret\nLLM_MODEL=test/model\nNOTES_KEEPER_DIR=~/somewhere\n",
         encoding="utf-8",
     )
 

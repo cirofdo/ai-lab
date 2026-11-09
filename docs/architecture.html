@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>notes-keeper Architecture</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+      background: #fafafa;
+      color: #1a1a1a;
+    }
+    h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+    h2 { font-size: 1.4rem; margin-top: 2rem; border-bottom: 2px solid #e0e0e0; padding-bottom: 0.3rem; }
+    h3 { font-size: 1.1rem; margin-top: 1.5rem; color: #333; }
+    .subtitle { color: #666; margin-bottom: 2rem; }
+    .card {
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 20px;
+      margin: 16px 0;
+    }
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+    .step {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 12px 16px;
+      min-width: 140px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    .arrow { color: #999; font-size: 1.2rem; }
+    .code { background: #f5f5f5; border-radius: 4px; padding: 2px 6px; font-family: monospace; font-size: 0.9em; }
+    .file { font-family: monospace; color: #0066cc; }
+    .fn { font-family: monospace; color: #cc6600; }
+    .var { font-family: monospace; color: #6600cc; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f5f5f5; }
+    .note { background: #fff8e1; border-left: 4px solid #ffc107; padding: 12px; margin: 12px 0; }
+    .warning { background: #fdecea; border-left: 4px solid #e53935; padding: 12px; margin: 12px 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    pre { background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+    .layer { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: 600; margin-right: 8px; }
+    .layer-data { background: #e3f2fd; color: #1565c0; }
+    .layer-logic { background: #f3e5f5; color: #7b1fa2; }
+    .layer-mcp { background: #e8f5e9; color: #2e7d32; }
+    .layer-host { background: #fff3e0; color: #e65100; }
+    .guard { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .guard-on { background: #e8f5e9; color: #2e7d32; }
+    .guard-off { background: #f5f5f5; color: #777; }
+    .updated { font-size: 0.85rem; color: #888; }
+  </style>
+</head>
+<body>
+
+<h1>notes-keeper Architecture</h1>
+<p class="subtitle">Como o código se organiza, quem faz o quê, e como a mensagem vira arquivo Markdown.</p>
+<p class="updated">Atualizado em 2026-11-09 · branch <code>main</code></p>
+
+<!-- OVERVIEW -->
+<section class="card">
+  <h2>Visão Geral</h2>
+  <p>Quatro camadas, cada uma com responsabilidade única:</p>
+
+  <div class="flow">
+    <span class="step layer-data">Data<br><small>Markdown files</small></span>
+    <span class="arrow">→</span>
+    <span class="step layer-logic">Core<br><small>Pure Python</small></span>
+    <span class="arrow">→</span>
+    <span class="step layer-mcp">MCP Server<br><small>Tools exposed</small></span>
+    <span class="arrow">→</span>
+    <span class="step layer-host">Hosts<br><small>OpenCode, Telegram Bot</small></span>
+  </div>
+
+  <table>
+    <tr>
+      <th>Camada</th>
+      <th>Arquivo</th>
+      <th>Responsabilidade</th>
+      <th>Não faz</th>
+    </tr>
+    <tr>
+      <td><span class="layer-data">Data</span></td>
+      <td><code class="file">~/notes/notes-keeper/*.md</code></td>
+      <td>Armazenamento puro. Um arquivo por tema.</td>
+      <td>Não tem lógica, não decide nada.</td>
+    </tr>
+    <tr>
+      <td><span class="layer-logic">Core</span></td>
+      <td><code class="file">core.py</code></td>
+      <td>Lógica de negócio: append, list, read, search.</td>
+      <td>Não fala MCP, não chama LLM, não sabe de Telegram.</td>
+    </tr>
+    <tr>
+      <td><span class="layer-mcp">MCP</span></td>
+      <td><code class="file">mcp_server.py</code></td>
+      <td>Adaptador fino: expõe functions como tools MCP.</td>
+      <td>Não tem lógica de negócio, só delega ao core.</td>
+    </tr>
+    <tr>
+      <td><span class="layer-host">Hosts</span></td>
+      <td><code class="file">agent.py</code>, <code class="file">telegram_bot.py</code>, OpenCode</td>
+      <td>Orquestra: LLM + histórico + tools MCP + usuário.</td>
+      <td>Não escreve arquivos diretamente.</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    Guardrails ficam nas bordas de cada camada: o bot sabe quem é o usuário,
+    o agent sabe quais tools existem, o core sabe se o argumento é válido.
+  </div>
+</section>
+
+<!-- CORE -->
+<section class="card">
+  <h2>Core (<code class="file">core.py</code>)</h2>
+  <p>Python puro. Zero dependências externas. Funções:</p>
+
+  <div class="grid">
+    <div>
+      <h3><code class="fn">append_note(topic, content)</code></h3>
+      <pre># 1. valida content não vazio
+# 2. normaliza topic → slug
+#    "Métricas" → "metricas"
+#    "" → "inbox"
+# 3. cria arquivo se não existe
+#    # Topic Title
+#
+# 4. garante newline final
+# 5. anexa bullet:
+#    - 2026-11-06 — texto da nota
+#      linhas extras indentadas
+# 6. retorna Path do arquivo</pre>
+    </div>
+    <div>
+      <h3><code class="fn">list_topics()</code></h3>
+      <pre># glob *.md na pasta
+# ignora README.md
+# retorna stems ordenados
+# ["churn", "filmes", "inbox"]</pre>
+    </div>
+    <div>
+      <h3><code class="fn">read_topic(topic)</code></h3>
+      <pre># resolve path
+# se não existe → FileNotFoundError
+# retorna string completa do .md</pre>
+    </div>
+    <div>
+      <h3><code class="fn">search_notes(query)</code></h3>
+      <pre># varre todos *.md
+# busca case-insensitive
+# retorna lista de:
+# { topic, line, context_before, context_after }
+# limitado a 20 resultados</pre>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>Normalização de topic:</strong> remove acentos, minúsculas, troca não-alfanuméricos por <code>-</code>.
+    <br><code>normalize_topic("Métricas do Churn") → "metricas-do-churn"</code>
+  </div>
+</section>
+
+<!-- MCP SERVER -->
+<section class="card">
+  <h2>MCP Server (<code class="file">mcp_server.py</code>)</h2>
+  <p>Wrapper fino sobre o core. Expõe 4 tools via decorador <code>@mcp.tool()</code>.</p>
+
+  <table>
+    <tr><th>Tool</th><th>Chama no core</th><th>Descrição para o LLM</th></tr>
+    <tr><td><code>append_note</code></td><td><code class="fn">append_note</code></td><td>Salva nota. Topic vazio → inbox.</td></tr>
+    <tr><td><code>list_topics</code></td><td><code class="fn">list_topics</code></td><td>Lista temas existentes.</td></tr>
+    <tr><td><code>read_topic</code></td><td><code class="fn">read_topic</code></td><td>Lê arquivo completo de um tema.</td></tr>
+    <tr><td><code>search_notes</code></td><td><code class="fn">search_notes</code></td><td>Busca texto em todos os temas.</td></tr>
+  </table>
+
+  <div class="note">
+    O MCP <strong>não entende a mensagem do usuário</strong>. Só executa a tool que o host mandar.
+    O host (bot, OpenCode) é quem chama o LLM e decide qual tool invocar.
+  </div>
+
+  <pre># mcp_server.py (resumo)
+from notes_keeper.core import append_note, list_topics, read_topic, search_notes
+
+mcp = MCPServer("notes-keeper")
+
+@mcp.tool()
+def append_note(topic: str, content: str) -> str:
+    return str(_append_note(topic, content))
+
+@mcp.tool()
+def list_topics() -> list[str]:
+    return _list_topics()
+# ... read_topic, search_notes iguais
+
+if __name__ == "__main__":
+    mcp.run()  # stdio</pre>
+</section>
+
+<!-- AGENT / HOST -->
+<section class="card">
+  <h2>Agent — O Host MCP (<code class="file">agent.py</code>)</h2>
+  <p>O agente é o <strong>loop LLM + Tools</strong>. Roda dentro do bot Telegram ou CLI.</p>
+
+  <h3>O loop</h3>
+  <div class="flow">
+    <span class="step">Mensagem<br>do usuário</span>
+    <span class="arrow">→</span>
+    <span class="step">System prompt<br>+ histórico<br>+ tools list</span>
+    <span class="arrow">→</span>
+    <span class="step">LLM<br>(OpenRouter)</span>
+    <span class="arrow">→</span>
+    <span class="step">Tool call?<br>Sim → MCP<br>Não → resposta</span>
+    <span class="arrow">→</span>
+    <span class="step">Resultado<br>volta pro LLM</span>
+    <span class="arrow">→</span>
+    <span class="step">Resposta<br>final</span>
+  </div>
+
+  <h3>System Prompt (resumo)</h3>
+  <pre>You are the notes-keeper assistant.
+Tools: append_note, list_topics, read_topic, search_notes
+
+Rules for saving:
+- Save ONLY when user explicitly asks
+- ALWAYS call list_topics first
+- Reuse existing topics
+- Empty topic → inbox
+
+Rules for reading:
+- "what do I have in X?" → read_topic
+- "find Y" → search_notes
+- Never guess content — always use tools</pre>
+
+  <h3>Histórico</h3>
+  <p>Guarda últimas <code class="var">CHAT_HISTORY_LIMIT</code> (padrão 8) mensagens por chat. Em memória — some se o bot reiniciar. As notas ficam no disco.</p>
+
+  <h3>Resiliência: <code class="fn">_chat_completion()</code></h3>
+  <p>Toda chamada ao LLM passa por um wrapper com timeout e retry.</p>
+  <pre>async def _chat_completion(self, messages):
+    for attempt in range(1, max_retries + 2):
+        try:
+            return await asyncio.wait_for(
+                llm.chat.completions.create(...),
+                timeout=30,               # LLM_TIMEOUT_SECONDS
+            )
+        except (TimeoutError, APIConnectionError,
+                RateLimitError, InternalServerError):
+            if attempt > max_retries:     # LLM_MAX_RETRIES
+                break
+            await asyncio.sleep(2 ** (attempt - 1))  # 1s, 2s...
+
+    raise LLMUnavailableError  # bot responde "provider unavailable"</pre>
+
+  <div class="note">
+    Erros <strong>não</strong> transitórios (401, 400) falham na hora: retentar
+    chave errada só desperdiça tempo.
+  </div>
+
+  <pre># agent.py (loop simplificado)
+async def reply(self, text, history):
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        *history,
+        {"role": "user", "content": text}
+    ]
+    seen = set()
+
+    for _ in range(max_rounds):  # padrão 4
+        response = await self._chat_completion(messages)  # timeout + retry
+        msg = response.choices[0].message
+
+        if not msg.tool_calls:
+            return msg.content  # resposta final
+
+        messages.append(msg.model_dump())
+
+        for call in msg.tool_calls:
+            key = (call.function.name, canonical_args)
+            if key in seen:
+                output = "SKIPPED: duplicate tool call"
+            else:
+                seen.add(key)
+                output = await self._mcp.call_tool(...)
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": output
+            })
+
+    return "Limite de rodadas atingido"</pre>
+</section>
+
+<!-- GUARDRAILS -->
+<section class="card">
+  <h2>Guardrails</h2>
+  <p>Proteções nas bordas. O caminho feliz não muda.</p>
+
+  <table>
+    <tr><th>Guardrail</th><th>Onde</th><th>Comportamento</th><th>Status</th></tr>
+    <tr>
+      <td>Allowlist</td><td>bot</td>
+      <td>Só responde aos IDs em <code class="var">TELEGRAM_ALLOWED_USER_IDS</code></td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Limite de entrada</td><td>bot</td>
+      <td>2000 caracteres por mensagem</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Rate limit</td><td>bot</td>
+      <td>20 mensagens/min por usuário (janela de 60s)</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Lock por chat</td><td>bot</td>
+      <td>Serializa chamadas; sem concorrência no mesmo chat</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Timeout</td><td>agent</td>
+      <td>30s por chamada ao LLM</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Retry</td><td>agent</td>
+      <td>2 tentativas extras, só em timeout/conexão/429/5xx</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Dedupe</td><td>agent</td>
+      <td>Tool call idêntica no mesmo turno roda uma vez</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Max rodadas</td><td>agent</td>
+      <td>Até 4 rodadas de tool call por mensagem</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Content vazio</td><td>core</td>
+      <td>Rejeita nota sem texto</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Path traversal</td><td>core</td>
+      <td><code>../../etc/passwd</code> vira slug dentro da pasta</td>
+      <td><span class="guard guard-on">ativo</span></td>
+    </tr>
+    <tr>
+      <td>Validação de tamanho</td><td>agent</td>
+      <td>Limite de chars em nota/tópico/query</td>
+      <td><span class="guard guard-off">backlog</span></td>
+    </tr>
+    <tr>
+      <td>Circuit breaker</td><td>agent</td>
+      <td>Pausa chamadas após N falhas seguidas</td>
+      <td><span class="guard guard-off">backlog</span></td>
+    </tr>
+    <tr>
+      <td>Tool allowlist</td><td>agent</td>
+      <td>Rejeita nome de tool inventado pelo LLM</td>
+      <td><span class="guard guard-off">backlog</span></td>
+    </tr>
+  </table>
+
+  <h3>Dedupe: o caso real</h3>
+  <p>O modelo chamou <code>append_note</code> duas vezes com os mesmos argumentos,
+  e a nota foi gravada em <code>inbox.md</code> <strong>e</strong> <code>filmes.md</code>.
+  A chave é <code>(nome, json_canonico(args))</code> por turno.</p>
+  <pre>duplicate = ("append_note", '{"content": "ver filme X", "topic": "filmes"}')
+# 1ª chamada → executa
+# 2ª chamada → "SKIPPED: duplicate tool call in the same turn."</pre>
+</section>
+
+<!-- TELEGRAM BOT -->
+<section class="card">
+  <h2>Telegram Bot (<code class="file">telegram_bot.py</code>)</h2>
+  <p>Front-end que hospeda o <code class="fn">NotesAgent</code> e fala com o Telegram.</p>
+
+  <h3>Componentes</h3>
+  <table>
+    <tr><th>Peça</th><th>O que faz</th></tr>
+    <tr><td><code class="fn">BotState</code></td><td>Guarda agent + limiter + lock + dict[chat_id → Conversation]</td></tr>
+    <tr><td><code class="fn">Conversation</code></td><td>Histórico curto (8 mensagens) por chat</td></tr>
+    <tr><td><code class="fn">RateLimiter</code></td><td>Janela deslizante de 60s por <code>user_id</code></td></tr>
+    <tr><td>Allowlist</td><td>Só responde se <code>user_id ∈ TELEGRAM_ALLOWED_USER_IDS</code></td></tr>
+    <tr><td>Commands</td><td><code>/start</code> <code>/help</code> <code>/topics</code> <code>/clear</code> <code>/id</code></td></tr>
+    <tr><td>Lock</td><td>Serializa chamadas do mesmo chat (uma de cada vez)</td></tr>
+  </table>
+
+  <h3>Fluxo de uma mensagem</h3>
+  <ol>
+    <li>Telegram → <code>on_message</code></li>
+    <li>Checa allowlist → nega se não autorizado</li>
+    <li>Checa rate limit → avisa e para se estourou</li>
+    <li>Valida tamanho (≤ 2000 chars)</li>
+    <li>Monta texto (inclui replied-to se houver)</li>
+    <li>Pega/cria <code>Conversation</code> do <code>chat_id</code></li>
+    <li>Envia "typing..." action</li>
+    <li>Chama <code>agent.reply(text, history)</code> com lock</li>
+    <li>Recebe resposta, adiciona ao histórico</li>
+    <li>Envia de volta (split se &gt; 4000 chars)</li>
+  </ol>
+
+  <div class="note">
+    <code>LLMUnavailableError</code> tem resposta própria:
+    <em>"The model provider is unavailable right now. Try again in a minute."</em>
+    Outros erros caem no genérico <em>"Error processing message"</em>.
+  </div>
+</section>
+
+<!-- DATA FLOW -->
+<section class="card">
+  <h2>Fluxo Completo: "anota que quero ver o filme X"</h2>
+
+  <div class="flow">
+    <span class="step">User<br>Telegram</span>
+    <span class="arrow">→</span>
+    <span class="step">Bot<br>allowlist<br>+ rate limit</span>
+    <span class="arrow">→</span>
+    <span class="step">Agent.reply<br>+ history</span>
+    <span class="arrow">→</span>
+    <span class="step">LLM<br>OpenRouter</span>
+    <span class="arrow">→</span>
+    <span class="step">Tool call:<br>list_topics()</span>
+    <span class="arrow">→</span>
+    <span class="step">MCP Server<br>stdio</span>
+    <span class="arrow">→</span>
+    <span class="step">core.py<br>list_topics()</span>
+    <span class="arrow">→</span>
+    <span class="step">FS<br>glob *.md</span>
+  </div>
+
+  <p style="margin-top: 1rem;">LLM vê <code>["filmes", "inbox"]</code>, decide topic <code>filmes</code>:</p>
+
+  <div class="flow">
+    <span class="step">LLM</span>
+    <span class="arrow">→</span>
+    <span class="step">Tool call:<br>append_note(<br>topic="filmes",<br>content="ver filme X"<br>)</span>
+    <span class="arrow">→</span>
+    <span class="step">Dedupe<br>já visto?</span>
+    <span class="arrow">→</span>
+    <span class="step">MCP</span>
+    <span class="arrow">→</span>
+    <span class="step">core.append_note</span>
+    <span class="arrow">→</span>
+    <span class="step">FS<br>write</span>
+    <span class="arrow">→</span>
+    <span class="step">LLM</span>
+    <span class="arrow">→</span>
+    <span class="step">Resposta:<br>"Anotado em filmes.md"</span>
+  </div>
+
+  <div class="note">
+    <strong>Arquivo final (<code class="file">~/notes/notes-keeper/filmes.md</code>):</strong>
+    <pre># filmes
+
+- 2026-11-06 — ver filme X</pre>
+  </div>
+</section>
+
+<!-- CONFIG -->
+<section class="card">
+  <h2>Configuração (<code class="file">config.py</code> + <code class="file">.env</code>)</h2>
+
+  <table>
+    <tr><th>Variável</th><th>Padrão</th><th>Descrição</th></tr>
+    <tr><td><code class="var">LLM_BASE_URL</code></td><td>https://openrouter.ai/api/v1</td><td>Endpoint OpenAI-compatible</td></tr>
+    <tr><td><code class="var">LLM_API_KEY</code></td><td>—</td><td>Chave do provedor (OpenRouter, DeepSeek, etc.)</td></tr>
+    <tr><td><code class="var">LLM_MODEL</code></td><td>nvidia/nemotron-3.5-lightning:free</td><td>Modelo a usar</td></tr>
+    <tr><td><code class="var">NOTES_KEEPER_DIR</code></td><td>~/notes/notes-keeper</td><td>Pasta dos arquivos .md</td></tr>
+    <tr><td><code class="var">LLM_MAX_ROUNDS</code></td><td>4</td><td>Máx rodadas tool-loop</td></tr>
+    <tr><td><code class="var">CHAT_HISTORY_LIMIT</code></td><td>8</td><td>Mensagens no contexto</td></tr>
+    <tr><td><code class="var">LLM_TIMEOUT_SECONDS</code></td><td>30</td><td>Timeout por chamada ao LLM</td></tr>
+    <tr><td><code class="var">LLM_MAX_RETRIES</code></td><td>2</td><td>Tentativas extras em falha transitória</td></tr>
+    <tr><td><code class="var">RATE_LIMIT_PER_MINUTE</code></td><td>20</td><td>Mensagens por usuário por minuto</td></tr>
+    <tr><td><code class="var">TELEGRAM_BOT_TOKEN</code></td><td>—</td><td>Token do @BotFather</td></tr>
+    <tr><td><code class="var">TELEGRAM_ALLOWED_USER_IDS</code></td><td>—</td><td>Lista de IDs permitidos (csv)</td></tr>
+  </table>
+
+  <div class="warning">
+    <strong>Segurança:</strong> <code>.env</code> está no <code>.gitignore</code>. Nunca commite chaves.
+    O <code>TELEGRAM_ALLOWED_USER_IDS</code> é obrigatório — sem ele o bot nega todos.
+  </div>
+</section>
+
+<!-- TESTS -->
+<section class="card">
+  <h2>Testes e ferramentas</h2>
+  <pre>$ uv run pytest -q
+29 passed in 1.1s
+
+$ uv run ruff check notes_keeper tests
+$ uv run ruff format notes_keeper tests</pre>
+  <ul>
+    <li><code class="file">tests/test_core.py</code> — append, list, normalize, read, search</li>
+    <li><code class="file">tests/test_agent.py</code> — Conversation, tool conversion, tool output</li>
+    <li><code class="file">tests/test_config.py</code> — carrega .env corretamente</li>
+    <li><code class="file">tests/test_telegram_helpers.py</code> — allowlist, split message</li>
+    <li><code class="file">tests/test_guardrails.py</code> — timeout/retry, dedupe, rate limit</li>
+  </ul>
+</section>
+
+<!-- RUNNING -->
+<section class="card">
+  <h2>Como Rodar</h2>
+
+  <h3>CLI Prototype</h3>
+  <pre>cd ~/repos/ai-lab
+cp .env.example .env   # primeira vez, edite
+uv run python -m notes_keeper.cli</pre>
+
+  <h3>Telegram Bot</h3>
+  <pre># 1. @BotFather → /newbot → token
+# 2. @userinfobot → seu ID
+# 3. Edite .env:
+TELEGRAM_BOT_TOKEN=123:abc
+TELEGRAM_ALLOWED_USER_IDS=1138725774
+
+# 4. Rode:
+uv run python -m notes_keeper.telegram_bot</pre>
+
+  <h3>OpenCode (já configurado)</h3>
+  <p>O MCP <code>notes-keeper</code> já está registrado no <code>~/.config/opencode/opencode.json</code> com <code>NOTES_KEEPER_DIR=~/notes/notes-keeper</code>. A skill carrega automaticamente.</p>
+</section>
+
+</body>
+</html>
