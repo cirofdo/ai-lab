@@ -183,6 +183,14 @@ cp .env.example .env   # na primeira vez
 uv run python -m notes_keeper.cli
 ```
 
+Para testar sem sujar o vault, use `--test`: as notas vão para
+`~/notes-keeper-test` (fora do Obsidian) em vez da pasta real. O caminho pode ser
+trocado com `NOTES_KEEPER_TEST_DIR`.
+
+```bash
+uv run python -m notes_keeper.cli --test
+```
+
 O `.env` define provedor, modelo, chave e pasta de notas:
 
 ```bash

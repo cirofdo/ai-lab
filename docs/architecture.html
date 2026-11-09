@@ -525,7 +525,10 @@ $ uv run ruff format notes_keeper tests</pre>
   <h3>CLI Prototype</h3>
   <pre>cd ~/repos/ai-lab
 cp .env.example .env   # primeira vez, edite
-uv run python -m notes_keeper.cli</pre>
+uv run python -m notes_keeper.cli
+
+# modo de teste: grava em ~/notes-keeper-test, fora do vault
+uv run python -m notes_keeper.cli --test</pre>
 
   <h3>Telegram Bot</h3>
   <pre># 1. @BotFather → /newbot → token
