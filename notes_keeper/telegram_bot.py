@@ -33,14 +33,14 @@ MAX_INPUT_CHARS = 2000
 MAX_TELEGRAM_CHARS = 4000
 
 HELP_TEXT = (
-    "Oi! Eu anoto coisas em arquivos Markdown.\n\n"
-    "Fale normalmente, por exemplo:\n"
-    '"anota que preciso falar com o Kevin sobre o churn"\n\n'
-    "Comandos:\n"
-    "/temas — lista os temas existentes\n"
-    "/limpar — esquece o contexto desta conversa\n"
-    "/id — mostra seu ID do Telegram\n"
-    "/ajuda — mostra esta mensagem"
+    "Hi! I save notes to local Markdown files.\n\n"
+    "Just chat normally, for example:\n"
+    '"save that I need to talk to Kevin about churn"\n\n'
+    "Commands:\n"
+    "/topics — list existing topics\n"
+    "/clear — forget this conversation context\n"
+    "/id — show your Telegram ID\n"
+    "/help — show this message"
 )
 
 
@@ -84,8 +84,8 @@ async def _send_long(message, text: str) -> None:
 
 async def _deny(message, user_id: int) -> None:
     await message.reply_text(
-        "Não autorizado.\n"
-        f"Seu ID é {user_id}. Envie /id para confirmar."
+        "Not authorized.\n"
+        f"Your ID is {user_id}. Send /id to confirm."
     )
 
 
@@ -116,7 +116,7 @@ async def cmd_id(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     if message is None or user is None:
         return
-    await message.reply_text(f"Seu ID do Telegram é {user.id}.")
+    await message.reply_text(f"Your Telegram ID is {user.id}.")
 
 
 async def cmd_topics(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -134,13 +134,13 @@ async def cmd_topics(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             topics = await state.agent.list_topics()
     except Exception:
         logger.exception("failed to list topics")
-        await message.reply_text("Não consegui listar os temas.")
+        await message.reply_text("Could not list topics.")
         return
 
     if topics:
-        await message.reply_text("Temas:\n" + "\n".join(f"- {topic}" for topic in topics))
+        await message.reply_text("Topics:\n" + "\n".join(f"- {topic}" for topic in topics))
     else:
-        await message.reply_text("Nenhum tema ainda.")
+        await message.reply_text("No topics yet.")
 
 
 async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -153,7 +153,7 @@ async def cmd_clear(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     _state(context).chats.pop(message.chat_id, None)
-    await message.reply_text("Contexto da conversa apagado.")
+    await message.reply_text("Conversation context cleared.")
 
 
 async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -172,7 +172,7 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
     if len(text) > MAX_INPUT_CHARS:
         await message.reply_text(
-            f"Mensagem muito longa. O limite é {MAX_INPUT_CHARS} caracteres."
+            f"Message too long. Limit is {MAX_INPUT_CHARS} characters."
         )
         return
 
@@ -190,11 +190,11 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             answer = await state.agent.reply(text, conversation.messages)
     except Exception:
         logger.exception("failed to answer message")
-        await message.reply_text("Deu erro ao processar a mensagem. Tente de novo.")
+        await message.reply_text("Error processing message. Try again.")
         return
 
     conversation.add_turn(text, answer)
-    await _send_long(message, answer or "Não entendi.")
+    await _send_long(message, answer or "I didn't understand.")
 
 
 async def _post_init(app: Application) -> None:
@@ -239,10 +239,10 @@ def main() -> None:
     app.bot_data["settings"] = settings
 
     app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("ajuda", cmd_help))
+    app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("id", cmd_id))
-    app.add_handler(CommandHandler("temas", cmd_topics))
-    app.add_handler(CommandHandler("limpar", cmd_clear))
+    app.add_handler(CommandHandler("topics", cmd_topics))
+    app.add_handler(CommandHandler("clear", cmd_clear))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_message))
 
     logger.info(
