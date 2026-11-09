@@ -162,6 +162,15 @@ Ideias soltas, sem compromisso de implementação. Adicione um bullet por ideia.
 - **Todo código em inglês**: nomes de variáveis, funções, classes, comentários, docstrings,
   mensagens de erro, logs.
 - Documentação (README, docs) pode ficar em português.
+- Formatação e lint com `ruff`:
+
+```bash
+uv run ruff check notes_keeper tests
+uv run ruff format notes_keeper tests
+uv run pytest -q
+```
+
+O diagrama da arquitetura fica em [`docs/architecture.html`](../docs/architecture.html).
 
 ## Rodando o protótipo CLI
 
@@ -208,7 +217,7 @@ cd ~/repos/ai-lab
 uv run python -m notes_keeper.telegram_bot
 ```
 
-Comandos: `/start`, `/ajuda`, `/temas`, `/limpar`, `/id`.
+Comandos: `/start`, `/help`, `/topics`, `/clear`, `/id`.
 
 O bot só responde aos IDs da allowlist. Sem `TELEGRAM_ALLOWED_USER_IDS`, ele
 recusa todo mundo — use `/id` para descobrir o seu.

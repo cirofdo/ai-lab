@@ -38,6 +38,7 @@ async def _backoff(seconds: float) -> None:
     """Sleep between retries. Kept separate so tests can skip the wait."""
     await asyncio.sleep(seconds)
 
+
 SYSTEM_PROMPT = """\
 You are the notes-keeper assistant. You talk to the user over a chat and you
 can save, read, and search notes in local Markdown files through the
@@ -154,13 +155,13 @@ class NotesAgent:
         self._llm: AsyncOpenAI | None = None
         self._tools: list[dict[str, Any]] = []
 
-    async def __aenter__(self) -> "NotesAgent":
+    async def __aenter__(self) -> NotesAgent:
         return await self.start()
 
     async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         await self.stop(exc_type, exc, tb)
 
-    async def start(self) -> "NotesAgent":
+    async def start(self) -> NotesAgent:
         """Connect to the MCP server and prepare the LLM client."""
         await self._stack.__aenter__()
 
@@ -209,7 +210,9 @@ class NotesAgent:
         if isinstance(topics, list):
             return [str(topic) for topic in topics]
 
-        return [line.strip() for line in _tool_output(result).splitlines() if line.strip()]
+        return [
+            line.strip() for line in _tool_output(result).splitlines() if line.strip()
+        ]
 
     async def _chat_completion(self, messages: list[dict[str, Any]]) -> Any:
         """Call the LLM with a timeout and a small retry budget.

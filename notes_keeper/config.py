@@ -71,7 +71,7 @@ class Settings:
     allowed_user_ids: frozenset[int]
 
     @classmethod
-    def from_env(cls, env_file: Path | None = None) -> "Settings":
+    def from_env(cls, env_file: Path | None = None) -> Settings:
         load_env(env_file)
 
         base_url = _env("LLM_BASE_URL", "https://openrouter.ai/api/v1")
@@ -85,9 +85,9 @@ class Settings:
             base_url=base_url,
             api_key=api_key or "local",
             model=_env("LLM_MODEL", "deepseek/deepseek-v4.1-flash"),
-            notes_dir=Path(
-                _env("NOTES_KEEPER_DIR", "~/notes/notes-keeper")
-            ).expanduser().resolve(),
+            notes_dir=Path(_env("NOTES_KEEPER_DIR", "~/notes/notes-keeper"))
+            .expanduser()
+            .resolve(),
             max_rounds=_env_int("LLM_MAX_ROUNDS", 4),
             history_limit=_env_int("CHAT_HISTORY_LIMIT", 8),
             llm_timeout=_env_float("LLM_TIMEOUT_SECONDS", 30.0),

@@ -110,8 +110,7 @@ async def _send_long(message, text: str) -> None:
 
 async def _deny(message, user_id: int) -> None:
     await message.reply_text(
-        "Not authorized.\n"
-        f"Your ID is {user_id}. Send /id to confirm."
+        f"Not authorized.\nYour ID is {user_id}. Send /id to confirm."
     )
 
 
@@ -164,7 +163,9 @@ async def cmd_topics(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
 
     if topics:
-        await message.reply_text("Topics:\n" + "\n".join(f"- {topic}" for topic in topics))
+        await message.reply_text(
+            "Topics:\n" + "\n".join(f"- {topic}" for topic in topics)
+        )
     else:
         await message.reply_text("No topics yet.")
 
